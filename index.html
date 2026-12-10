@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Libya Satellite - صور أقمار صناعية ليبيا</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:system-ui}
+#map{height:100vh;width:100%;background:#000}
+.panel{position:absolute;top:12px;right:12px;z-index:1000;background:rgba(255,255,255,.97);padding:16px;border-radius:16px;box-shadow:0 6px 30px rgba(0,0,0,.3);width:300px;max-height:92vh;overflow:auto}
+.panel h2{font-size:19px;margin-bottom:2px}
+.panel p{font-size:12px;color:#555;margin-bottom:12px;line-height:1.5}
+.panel label{font-size:13px;font-weight:bold;display:block;margin:12px 0 5px}
+.panel select,.panel input[type=date]{width:100%;padding:10px;border:1px solid #ddd;border-radius:9px;font-size:14px}
+.row{display:flex;gap:6px}
+.row button{flex:1;padding:10px;border:0;border-radius:9px;font-weight:bold;cursor:pointer}
+.btn-green{background:#16a34a;color:#fff}
+.btn-blue{background:#2563eb;color:#fff}
+.btn-black{background:#111;color:#fff}
+.btn-orange{background:#ea580c;color:#fff}
+.info{font-size:11px;color:#666;background:#f8fafc;padding:8px;border-radius:8px;margin-top:10px;line-height:1.6}
+.badge{display:inline-block;background:#dcfce7;color:#166534;padding:3px 8px;border-radius:20px;font-size:11px;font-weight:bold}
+@media(max-width:600px){.panel{width:265px}}
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div class="panel">
+<h2>🛰️ ليبيا - صور أقمار صناعية</h2>
+<p><span class="badge">مجاني 100%</span> لاندسات + سنتينيل - بدون أسماء - حدود فقط</p>
+
+<label>🛰️ اختاري القمر الصناعي:</label>
+<select id="sat">
+<option value="landsat9">Landsat 9 - لاندسات 9 (2021 - الآن) - 30m</option>
+<option value="landsat8">Landsat 8 - لاندسات 8 (2013 - الآن) - 30m</option>
+<option value="sentinel2">Sentinel-2 - سنتينيل 2 (2015 - الآن) - 10m - أدق واحد</option>
+<option value="modis">MODIS Terra - موديس - صورة يومية</option>
+<option value="esri">Esri World Imagery - صور حديثة مجمعة</option>
+</select>
+
+<label>📅 اختاري السنة / الشهر / اليوم:</label>
+<input type="date" id="date" value="2024-06-15" min="2013-01-01" max="2026-12-31">
+<div class="info" id="dateInfo">التاريخ المختار: 2024-06-15<br>القمر: Landsat 9</div>
+
+<label>🗺️ نوع العرض:</label>
+<div class="row">
+<button class="btn-green" onclick="setMode('sat')">قمر صناعي</button>
+<button class="btn-black" onclick="setMode('dark')">أسود</button>
+</div>
+
+<label>✏️ تحديد منطقة للتحميل:</label>
+<div class="row">
+<button class="btn-blue" onclick="startDraw()">✏️ ارسمي مضلع</button>
+<button class="btn-black" onclick="clearDraw()">🗑️ مسح</button>
+</div>
+<div class="info" id="areaInfo">ما رسمتيش شي توا.<br>اضغطي "ارسمي مضلع" و اضغطي على الخريطة باش ترسمي، و اضغطي مرتين باش تسكري الشكل.</div>
+
+<label>⬇️ تحميل الصورة:</label>
+<div class="row">
+<button class="btn-green" onclick="downloadImg('png')">PNG - جودة عالية</button>
+<button class="btn-orange" onclick="downloadImg('jpg')">JPG</button>
+</div>
+
+<div class="info">
+<b>كيف تستعمليه؟</b><br>
+1. اختاري القمر و التاريخ<br>
+2. ارسمي مضلع على المنطقة اللي تبيها<br>
+3. اضغطي تحميل PNG ولا JPG<br>
+4. الصورة تنزل في تلفونك طول<br><br>
+<b>ملاحظة:</b> صور سنتينيل-2 دقتها 10 متر، هي الأدق. لاندسات دقتها 30 متر لكن تغطي سنين أقدم. كل الصور من NASA و Copernicus، حديثة و رسمية.
+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+var map = L.map('map',{zoomControl:false}).setView([27.0,17.0],6);
+L.control.zoom({position:'topleft'}).addTo(map);
+
+// حدود ليبيا - GeoJSON مبسط
+var libyaBorder = {"type":"Feature","properties":{"name":"Libya"},"geometry":{"type":"Polygon","coordinates":[[[9.5,30.0],[9.5,31.5],[11.0,32.0],[12.0,32.5],[13.0,32.8],[14.0,32.9],[15.0,32.5],[16.0,32.2],[18.0,32.0],[20.0,32.0],[22.0,31.9],[23.0,31.5],[25.0,31.5],[25.0,30.0],[25.0,27.0],[25.0,23.5],[24.9,21.9],[24.0,21.5],[23.5,22.0],[22.0,22.5],[20.0,23.0],[18.0,24.0],[16.0,24.5],[14.0,25.0],[12.0,25.5],[11.0,26.0],[10.0,27.0],[9.5,28.0],[9.5,30.0]]]}};
+var borderLayer = L.geoJSON(libyaBorder,{style:{color:'#fff',weight:2.5,fill:false,dashArray:'',opacity:1}}).addTo(map);
+var borderGlow = L.geoJSON(libyaBorder,{style:{color:'#000',weight:5,fill:false,opacity:0.4}}).addTo(map);
+borderGlow
